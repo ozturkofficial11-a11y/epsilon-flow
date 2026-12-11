@@ -1,0 +1,528 @@
+\begin{abstract}
+Sınırlı ve negatif olmayan bir fonksiyonun grafiği altındaki bölge, dikey dilimler yerine,
+seçilen çekirdek noktalardan zincirleme ilerleyen $\eps$ yarıçaplı disklerle doldurulur.
+Doldurulan alanın $\eps\to0^+$ limitinde fonksiyonun alt Darboux integraline eşit olduğu
+gösterilir. Bu sürümde (i) zincirin, kopuk $\Ome$ parçaları arasında uzaklık $<\eps$ iken
+\emph{atladığı} ve bunun yöntemi morfolojik açmadan ayırdığı netleştirilir; (ii) dolu bölgenin
+$\eps$ azalırken küme anlamında büyüdüğü (monotonluk) kanıtlanır; (iii) konveks olmayan
+çokgenlerde hatanın yalnızca dışbükey köşelerden geldiği gösterilir; (iv) pürüzlü grafikler
+için hız üst sınırı ve hızın kutu boyutuyla belirlenmediğini gösteren bir örnek verilir;
+(v) sonuç $n$ boyutlu kutulara genellenir. \cref{lem:interior}, \cref{lem:measure}, \cref{thm:main} ve monotonluk teoremi
+Lean~4 + Mathlib'de eksiksiz biçimde doğrulanmıştır. Sayısal deneyler açık kaynak
+\texttt{epsilon-flow} yazılımıyla otomatik üretilmiştir.
+\end{abstract}
+
+\noindent\textbf{Anahtar sözcükler:} alt Darboux integrali, erozyon, morfolojik açma,
+erişilebilirlik, Steiner formülü, fraktal boyut, formal doğrulama.\\
+\textbf{MSC 2020:} 28A75, 26A42, 52A38, 28A80, 68V20.
+
+\section{Giriş}\label{sec:giris}
+
+Riemann ve Darboux integralleri alanı dikey dilimlerle ölçer. Bu çalışmada alan, bölgenin
+\emph{içinden} başlayıp dışa doğru yayılan disklerle doldurulur: seçilen çekirdeklerden
+başlayarak, her adımda önceki merkezlere $\eps$'dan yakın ve bölgeye tümüyle sığan yeni
+diskler eklenir. Disk birleşimleriyle doldurma matematiksel morfolojideki açma işlemiyle
+yakından ilişkilidir~\cite{matheron,serra}; burada ek olarak çekirdekten zincirle
+erişilebilirlik istenir ve bu kısıt yöntemi açmadan iki biçimde ayırır: çekirdeksiz
+bileşenler hiç dolmaz, kopuk güvenli-merkez parçaları arasında ise kısa sıçramalar mümkündür.
+
+Katkılar: (1) ana yakınsama teoremi ve \cref{lem:measure}'nin yeni, iç regülerliğe dayanan kanıtları
+(sonlu ölçü varsayımı gerekmez); (2) monotonluk teoremi (\cref{thm:mono}), açık bırakılan
+3.\ soruyu yanıtlar; (3) grafik altı bölgelerin 1B indirgemesi ve V-boğaz sıçrama eşiği
+$(4-2\sqrt3)g$; (4) konveks olmayan çokgenler için kesin hata (\cref{prop:nonconvex});
+(5) pürüzlü grafikler için hız sınırı ve karşı-örnek; (6) $n$ boyutlu kutu formülü;
+(7) Lean~4 formal doğrulaması ve tekrarlanabilir sayısal deneyler.
+
+\section{Tanımlar}\label{sec:tanim}
+
+$a<b$ ve $f:[a,b]\to[0,\infty)$ sınırlı olsun.
+\[
+  G_f=\{(x,y): a\le x\le b,\ 0\le y\le f(x)\},\qquad \Om=\inte G_f .
+\]
+$\mu$ Lebesgue ölçüsünü, $B(p,\eps)$ merkezi $p$, yarıçapı $\eps$ olan \emph{açık} diski
+göstersin.
+
+\begin{defn}\label{def:flow}
+Güvenli merkezler kümesi (erozyon) $\Ome=\{p: B(p,\eps)\subset\Om\}$ olsun. Çekirdek kümesi
+$S\subset\Om$ için $C_0^\eps=S\cap\Ome$ ve
+\[
+  C_{n+1}^\eps=\{p\in\Ome:\ \norm{p-q}<\eps \text{ olan bir } q\in C_n^\eps \text{ vardır}\},\qquad
+  \Cinf=\bigcup_{n\ge0}C_n^\eps
+\]
+tanımlanır. $\eps$-dolu bölge $\Ainf=\bigcup_{p\in\Cinf}B(p,\eps)$ kümesidir.
+\end{defn}
+
+$B(p,\eps)$ açık olduğundan $\Ome=\{p:\dist(p,\Om^c)\ge\eps\}$ \emph{kapalıdır}; zincir
+koşulu ise \emph{kesin} eşitsizliktir. Bu iki seçim \cref{sec:yapi}'teki sıçramaların hangi
+yönden gerçekleştiğini belirler.
+
+\begin{rem}[Kopuk $\Ome$ ve zincir atlaması]\label{rem:hop}
+$\Ome$'nın bağlantılı bileşenleri zincirin sınırları \emph{değildir}. İki bileşen $P,Q$
+arasında $\dist(P,Q)<\eps$ ise, $\norm{p-q}<\eps$ olan $p\in P$, $q\in Q$ bulunur ve zincir
+$P$'den $Q$'ya atlar; $\dist(P,Q)\ge\eps$ ise atlayamaz. Dolayısıyla $\Cinf$, kenarları
+``uzaklık $<\eps$'' olan bileşen grafında çekirdekli bileşenlerden erişilebilen bileşenlerin
+birleşimidir. Ancak atlama hiçbir zaman $\Om$'nın farklı bileşenleri arasında olmaz
+(\cref{prop:seedless}).
+\end{rem}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figure1_tr.pdf}
+  \caption{Sabit bir $\eps$ için yöntem. Dar boğazın ötesine geçilemez ve köşelerde boşluk
+  kalır; $\eps$ küçüldükçe boğaz açılır. Kopuk $\Ome$ parçaları arasında uzaklık $<\eps$
+  olduğunda zincir boğazı açılmadan da atlar (\cref{fig:neck}).}
+  \label{fig:sekil1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{neck_hop_tr.pdf}
+  \caption{Yarı açısı $30^\circ$, derinliği $g=0.1$ olan V-boğaz. Orta panelde $\Ome$ iki
+  parçaya kopuktur (kesikli çizgiler) ama parçalar arası boşluk $<\eps$ olduğundan zincir
+  atlar (turuncu); $A_\infty^\eps$ her iki tarafı doldurur. Sağda $\eps>(4-2\sqrt3)g$ ve
+  atlama yoktur.}
+  \label{fig:neck}
+\end{figure}
+
+\section{Bölgenin iç kısmı}\label{sec:ic}
+
+$f$'nin alt zarfı (alttan yarı sürekli düzenlemesi), $x\in[a,b]$ için
+\[
+  \fl(x)=\sup_{r>0}\ \inf\{f(t): t\in[a,b],\ \abs{t-x}<r\}.
+\]
+
+\begin{lem}\label{lem:interior}
+$\Om=\{(x,y): a<x<b,\ 0<y<\fl(x)\}$.
+\end{lem}
+
+\begin{proof}
+$(x,y)\in\Om$ olsun. $\Om$ açık olduğundan bir $r>0$ için açık dikdörtgen
+\[
+  R=(x-r,x+r)\times(y-r,y+r)\subset G_f
+\]
+vardır. $(x\pm r/2,\,y)\in G_f$ olduğundan $a<x<b$; $(x,\,y-r/2)\in G_f$ olduğundan $y>0$.
+Her $\abs{t-x}<r$ için $(t,\,y+r/2)\in R\subset G_f$, yani $f(t)\ge y+r/2$; buradan
+$\fl(x)\ge y+r/2>y$.
+
+Tersine $a<x<b$ ve $0<y<\fl(x)$ olsun; $y<y'<\fl(x)$ seçelim. Supremum tanımından bir $r>0$
+için $[a,b]$'nin $\abs{t-x}<r$ noktalarında $f(t)\ge y'$ olur. $(x-r,x+r)\subset(a,b)$
+olacak biçimde $r$'yi küçültürsek açık dikdörtgen
+\[
+  R'=(x-r,\,x+r)\times(0,\,y')
+\]
+$G_f$'nin içinde kalır ve $(x,y)\in R'$ olduğundan $(x,y)\in\inte G_f=\Om$.
+\end{proof}
+
+$[a,b]$'nin bir bölüntüsü $P: a=x_0<\dots<x_n=b$ için $m_i=\inf_{[x_{i-1},x_i]}f$,
+$L(f,P)=\sum_i(x_i-x_{i-1})m_i$ ve $\lowint_a^b f=\sup_P L(f,P)$ olsun.
+
+\begin{lem}\label{lem:measure}
+$\mu(\Om)=\int_{[a,b]}\fl\,d\lambda=\lowint_a^b f$.
+\end{lem}
+
+\begin{proof}
+\cref{lem:interior} ile $\Om=\{(x,y):x\in(a,b),\ 0<y<\fl(x)\}$; Tonelli teoremi ilk eşitliği
+verir (aşağıda $\fl$'nin ölçülebilirliği de elde edilir).
+($\ge$) Hücre $(x_{i-1},x_i)$'nin her iç noktası $t$ için, $t$'nin hücre içinde kalan bir
+komşuluğunda $f\ge m_i$ olduğundan $\fl(t)\ge m_i$; uç noktalar ölçüsü sıfır olduğundan
+$\int\fl\ge L(f,P)$.
+($\le$) $P_N$ düzgün bölüntü ($x_i=a+i(b-a)/N$) ve $\varphi_N$ hücre içlerinde $m_i$
+değerini alan basamak fonksiyonu olsun; $\int\varphi_N=L(f,P_N)$ ve $0\le\varphi_N\le\sup f$.
+$x$ hiçbir $P_N$'nin bölüntü noktası değilse (sayılabilir küme dışında) $\varphi_N(x)\le\fl(x)$
+olur; ayrıca $y<\fl(x)$ ise $f\ge y'>y$ olan bir $(x-r,x+r)$ vardır ve $(b-a)/N<r$ için
+$x$'i içeren hücre bu aralıkta kalır, yani $\varphi_N(x)>y$. Böylece $\varphi_N\to\fl$
+hemen her yerde; baskın yakınsama $L(f,P_N)\to\int\fl$ verir, dolayısıyla
+$\int\fl\le\sup_P L(f,P)$.
+\end{proof}
+
+Makaledeki ilk sürümde ikili bölüntüler ve monoton yakınsama kullanılmıştı; düzgün bölüntü ve
+baskın yakınsama hem daha kısadır hem de $\fl$'nin ölçülebilirliğini kendiliğinden verir. Bu
+kanıt Lean'de bire bir izlenmiştir (\cref{sec:formal}).
+
+\section{Ana teorem}\label{sec:ana}
+
+\begin{thm}\label{thm:main}
+$S$, $\Om$'nın her bağlantılı bileşeniyle kesişsin. O zaman
+\[
+  \lim_{\eps\to0^+}\mu(\Ainf)=\sup_{\eps>0}\mu(\Ainf)=\mu(\Om)=\lowint_a^b f .
+\]
+\end{thm}
+
+\begin{proof}
+Her $\eps$ için $\Ainf\subset\Om$ olduğundan $\mu(\Ainf)\le\mu(\Om)$; son eşitlik
+\cref{lem:measure}'tür. $c<\mu(\Om)$ verilsin. Lebesgue ölçüsü regüler olduğundan
+$c<\mu(K)$ olan bir kompakt $K\subset\Om$ vardır. Her $x\in K$ için $B(x,2r_x)\subset\Om$
+seçelim; kompaktlıkla $K\subset\bigcup_{i\le m}B(x_i,r_i)$. Her $x_i$'nin bileşeni açık ve
+bağlantılı, dolayısıyla yol-bağlantılıdır; bu bileşendeki bir $s_i\in S$'den $x_i$'ye bileşen
+içinde bir $\gamma_i$ yolu seçelim. $L=\bigcup_i\big(\overline B(x_i,r_i)\cup\gamma_i[0,1]\big)$
+kompakt ve $\Om$ içindedir, dolayısıyla $\delta$-kalınlaştırması bir $\delta>0$ için $\Om$'da
+kalır; $0<\eps<\delta$ ise $L\subset\Ome$. Yollar düzgün sürekli olduğundan
+$\gamma_i(k/N)$ noktaları ardışık olarak $\eps$'dan yakındır ve tümevarımla $x_i\in\Cinf$.
+$x\in B(x_i,r_i)$ ise $[x_i,x]$ doğru parçası $\overline B(x_i,r_i)\subset\Ome$ içindedir;
+eşit adımlarla $x\in\Cinf\subset\Ainf$. Böylece $K\subset\Ainf$ ve $c<\mu(\Ainf)$.
+Monotonluk (\cref{thm:mono}) $\lim=\sup$ eşitliğini verir.
+\end{proof}
+
+Kanıt $\mu(\Om)<\infty$ varsayımı kullanmaz ve herhangi bir sonlu boyutlu normlu uzayda,
+regüler herhangi bir ölçü için geçerlidir (Lean'de bu genellikte kanıtlanmıştır).
+
+\begin{cor}
+$f$ Riemann integrallenebilir ise $\lim_{\eps\to0^+}\mu(\Ainf)=\int_a^b f=\mu(G_f)$.
+\end{cor}
+
+\begin{prop}[Çekirdek koşulu gereklidir]\label{prop:seedless}
+Her $\eps>0$ için $\Ainf$, çekirdekli $\Om$-bileşenlerinin birleşimindedir; çekirdeksiz bir
+bileşen hiçbir $\eps$ için dolmaz.
+\end{prop}
+
+\begin{proof}
+$q\in C_n^\eps$ ve $\norm{p-q}<\eps$ ise $p\in B(q,\eps)\subset\Om$; disk konveks, dolayısıyla
+bağlantılı olduğundan $p$ ve $q$ aynı $\Om$-bileşenindedir. Tümevarım ve aynı argüman
+$B(p,\eps)$ için sonucu verir.
+\end{proof}
+
+\begin{ex}[Riemann integrallenebilirlik gerekli değil]
+$[0,1]$ üzerinde $f=1+\mathbf 1_{\mathbb Q}$ Riemann integrallenebilir değildir, fakat
+$\fl\equiv1$ ve limit $1=\mu(G_f)$'dir.
+\end{ex}
+
+\begin{ex}[Yöntemin alanı kaçırdığı durum]\label{ex:svc}
+$K\subset[0,1]$, $\lambda(K)=1/2$ olan Smith--Volterra--Cantor kümesi ve $f=\mathbf 1_K$ ise
+$\Om=\emptyset$ ve her $\eps$ için $\mu(\Ainf)=0$; oysa $\mu(G_f)=1/2$. Sonlu aşamalarda
+$\lim_{\eps\to0}\lim_{n\to\infty}\mu(A_n^\eps)=0\neq1/2=\lim_{n\to\infty}\lim_{\eps\to0}\mu(A_n^\eps)$
+(\cref{tab:svc}).
+\end{ex}
+
+\section{Yapı, sıçramalar ve monotonluk}\label{sec:yapi}
+
+\begin{lem}[Dikey konvekslik]\label{lem:vertical}
+$(x,y)\in\Ome$ ve $\eps\le y'\le y$ ise $(x,y')\in\Ome$. Dolayısıyla
+$\Ome=\{(x,y): x\in J_\eps,\ \eps\le y\le h_\eps(x)\}$, burada $J_\eps=\{x:(x,\eps)\in\Ome\}$
+ve $h_\eps(x)=\inf_{\abs{u-x}<\eps}\big(\fl(u)-\sqrt{\eps^2-(u-x)^2}\big)$.
+\end{lem}
+
+\begin{proof}
+$\abs{(u,v)-(x,y')}<\eps$ ise $(u,v+y-y')\in B((x,y),\eps)\subset\Om$, dolayısıyla
+$\fl(u)>v+y-y'\ge v$; ayrıca $v>y'-\eps\ge0$.
+\end{proof}
+
+\begin{prop}\label{prop:intervals}
+$\Ome$'nın bileşenleri $J_\eps$'un kapalı aralıklarıdır; iki bileşen arasındaki uzaklık
+aralıkları arasındaki yatay boşluğa eşittir. Zincir, ardışık iki aralık arasında boşluk
+$<\eps$ iken atlar. Özellikle $\min f\ge2\eps$ ise $\Ainf$ açmaya eşittir; yöntem açmadan
+yalnızca $f$'nin $2\eps$'un altına indiği çukurlarda ayrılır.
+\end{prop}
+
+\begin{prop}[V-boğaz eşiği]\label{prop:vneck}
+$f(x)=\min(H,\ g+\abs{x-x_0}\cot\alpha)$ olsun ($0<\alpha<\pi/2$). $\eps\le g/2$ iken $\Ome$
+bağlantılıdır; $\eps>g/2$ iken boğaz altındaki boşluk
+\[
+  2\sqrt{g(2\eps-g)}\quad(\eps\le g/(1+\sin\alpha)),\qquad
+  2\,\frac{\eps(1+\sin\alpha)-g\sin\alpha}{\cos\alpha}\quad(\text{aksi hâlde}).
+\]
+Zincir $\eps<\eps^*$ iken atlar: $\alpha\le60^\circ$ için $\eps^*=(4-2\sqrt3)\,g\approx0.536\,g$
+(açıdan bağımsız), $\alpha\ge60^\circ$ için $\eps^*=2g\sin\alpha/(2+2\sin\alpha-\cos\alpha)$.
+$(g/2,\eps^*)$ penceresinde $\Ome$ kopuktur ama zincir boğazı geçer.
+\end{prop}
+
+\begin{proof}
+\cref{prop:intervals} ve tepe noktasına (ya da kenara) $\eps$ uzaklıktaki $(x,\eps)$
+noktalarının açık hesabı; $4g(2\eps-g)<\eps^2\iff\eps<(4-2\sqrt3)g$ (veya $\eps>(4+2\sqrt3)g$,
+ilgisiz kök).
+\end{proof}
+
+\begin{thm}[Monotonluk]\label{thm:mono}
+$0<\eps'\le\eps$ ise $A_\infty^{\eps}\subset A_\infty^{\eps'}$; dolayısıyla $\mu(\Ainf)$,
+$\eps$ azalırken azalmaz.
+\end{thm}
+
+\begin{proof}
+$\delta=\eps-\eps'$. (i) $p\in\Ome$ ve $\norm{p'-p}\le\delta$ ise $B(p',\eps')\subset
+B(p,\eps)\subset\Om$, yani $p'\in\Omega_{-\eps'}$. (ii) $C_0^\eps\subset C_0^{\eps'}$.
+(iii) $q,p\in\Ome$, $d=\norm{p-q}<\eps$ olsun; $s=\min(\delta,d/2)$ ve
+$u=q+\tfrac sd(p-q)$, $v=p+\tfrac sd(q-p)$. (i)'den $[q,u]$ ve $[v,p]$ parçaları
+$\Omega_{-\eps'}$'dadır (küçük adımlarla zincir) ve $\norm{u-v}=d-2s<\eps'$ (iki durum
+$s=\delta$ ve $s=d/2$ ayrı ayrı). Böylece her $\eps$-adımı bir $\eps'$-zincirine dönüşür ve
+$C_\infty^\eps\subset C_\infty^{\eps'}$. (iv) $x\in B(p,\eps)$, $\norm{x-p}=r\ge\eps'$ ise
+$p'=p+\tfrac{\min(\delta,r)}{r}(x-p)$ için $\norm{x-p'}<\eps'$ ve $p'\in C_\infty^{\eps'}$.
+\end{proof}
+
+\begin{rem}[Sıçramalar ve yarı süreklilik]
+$\mu(\Ainf)$ monoton olduğundan sayılabilir çoklukta sıçrama yapabilir. Çekirdeğin $\Ome$'ya
+girişi kapalı bir koşuldur ($\dist(s,\partial\Om)\ge\eps$), boğaz atlaması açık bir koşuldur
+(boşluk $<\eps$); bu nedenle iki tür sıçrama zıt yönlerden süreklilik bozar ve
+$\eps\mapsto\mu(\Ainf)$ genelde ne soldan ne sağdan süreklidir.
+\end{rem}
+
+\section{Sabit \texorpdfstring{$\eps$}{eps} için hata: çokgenler}\label{sec:cokgen}
+
+Bir köşedeki iç açı $\theta$ ise dönme açısı $\beta=\pi-\theta$ olsun ve
+$g(\beta)=\tan(\beta/2)-\beta/2$ ($=\cot(\theta/2)-(\pi-\theta)/2$) tanımlansın;
+$g(\beta)=\beta^3/24+O(\beta^5)$.
+
+\begin{prop}\label{prop:convex}
+$\Om$, iç açıları $\theta_1,\dots,\theta_n$ ve kenar uzunlukları $L_1,\dots,L_n$ ($L_i$,
+$i$. ve $(i{+}1)$. köşeler arasında) olan konveks bir çokgenin içi ve $S\cap\Ome\ne\emptyset$
+olsun. Her $i$ için
+\begin{equation}\label{eq:edge}
+  \eps\Big(\cot\frac{\theta_i}{2}+\cot\frac{\theta_{i+1}}{2}\Big)\le L_i
+\end{equation}
+sağlandıkça
+\[
+  \mu(\Om)-\mu(\Ainf)=\eps^2\sum_{i=1}^n\Big(\cot\frac{\theta_i}{2}-\frac{\pi-\theta_i}{2}\Big).
+\]
+\end{prop}
+
+\begin{proof}
+$\Ome$ konveks olduğundan çekirdekten her noktasına doğru parçası boyunca zincir kurulur:
+$\Cinf=\Ome$. $\theta$ açılı köşeye teğet $\eps$-çemberinin teğet uzunluğu
+$\eps\cot(\theta/2)$'dir; \eqref{eq:edge} tam olarak her kenarda iki teğet parçanın
+örtüşmemesidir. Bu durumda $\Ainf$ çokgenden yalnızca köşe parçaları atılarak elde edilir;
+köşe, teğet noktaları ve merkezin oluşturduğu dörtgenin alanı $\eps^2\cot(\theta/2)$, içindeki
+$\pi-\theta$ açılı daire diliminin alanı $\eps^2(\pi-\theta)/2$'dir.
+\end{proof}
+
+\cref{eq:edge} eşitlikle de geçerlidir: o durumda $\Ome$ alt-boyutludur (doğru parçası ya da
+nokta) ama $\Ome$ kapalı olduğundan formül süreklilikle korunur.
+
+\begin{ex}\label{ex:rect}
+$f\equiv h$, $w=b-a$: dikdörtgen. $2\eps\le\min(w,h)$ ve $S\cap\Ome\ne\emptyset$ için hata
+tam olarak $(4-\pi)\eps^2$'dir; $2\eps=h$ durumunda $\Ome$ bir doğru parçası, $\Ainf$ bir
+stadyumdur.
+\end{ex}
+
+\begin{prop}[Konveks olmayan çokgenler]\label{prop:nonconvex}
+$\Om$ basit bir çokgen, $\rho$ ortak köşesi olmayan kenarlar arasındaki en küçük uzaklık olsun.
+\eqref{eq:edge} (içbükey köşeler için $\cot$ terimi $0$ alınarak) ve $\eps<\rho/2$ altında
+\[
+  \mu(\Om)-\mu(\Ainf)=\eps^2\sum_{\beta_i>0}g(\beta_i);
+\]
+içbükey köşelerin katkısı tam olarak sıfırdır.
+\end{prop}
+
+\begin{proof}[Kanıt taslağı]
+$x\in\Om$, $\dist(x,\partial\Om)<\eps$ ve $q$ en yakın sınır noktası olsun. $q$ bir kenarın
+içindeyse $q+\eps n$ merkezli disk $x$'i içerir ve $\rho/2$ koşulu nedeniyle komşu olmayan
+kenarlara değmez. $q$ içbükey bir köşe ise $u=(x-q)/\norm{x-q}$ normal konidedir ve
+$c=q+\eps u$ için kenar noktaları $q+st$, $\norm{st-\eps u}^2\ge\eps^2$ sağlar; disk $\Om$'dadır
+ve $x$'i örter. Dışbükey köşelerde klasik köşe parçası kaybedilir.
+\end{proof}
+
+Formülü tüm köşelere uygulamak (içbükeyde $g(\beta)<0$) yanlıştır; \cref{tab:q1} bunun
+$\%20$--$44$ hata verdiğini, \cref{prop:nonconvex}'in ise $10^{-9}$ düzeyinde doğru olduğunu
+gösterir. L, T ve çentik bölgelerinde yeterli koşul $\eps<\rho/2$ \emph{keskindir}.
+
+\section{Yüksek boyutlara genelleme}\label{sec:boyut}
+
+\begin{prop}\label{prop:box}
+$\Om=\prod_{i=1}^n(0,w_i)\subset\R^n$, $2\eps\le\min_i w_i$ ve $S\cap\Ome\ne\emptyset$ olsun.
+$\kappa_m$ birim $m$-topun hacmi ve $e_k$ $k$. temel simetrik polinom olmak üzere
+\[
+  \mu(\Om)-\mu(\Ainf)=\sum_{m=2}^{n}\big(2^m-\kappa_m\big)\,\eps^m\,e_{n-m}(w-2\eps).
+\]
+Özellikle $n=3$ için
+\[
+  \mu(\Om)-\mu(\Ainf)=(4-\pi)(w+d+h-6\eps)\eps^2+\Big(8-\frac{4\pi}{3}\Big)\eps^3 .
+\]
+\end{prop}
+
+\begin{proof}
+$\Cinf=\Ome=K=\prod[\eps,w_i-\eps]$, kenarları $a_i=w_i-2\eps$. Kutu için Steiner formülü
+$\mu(K\oplus\overline B_\eps)=\sum_m\kappa_m\eps^m e_{n-m}(a)$, ve
+$\mu(\Om)=\prod(a_i+2\eps)=\sum_m2^m\eps^m e_{n-m}(a)$. $m=1$ terimi $2-\kappa_1=0$ olduğundan
+düşer. $n=3$: $m=2$ terimi kenar çeyrek-silindirlerinden ($4\eps^2$ yerine $\pi\eps^2$ kesit,
+toplam kenar uzunluğu $4\sum a_i$, her biri dört kez sayılır), $m=3$ terimi köşe sekizde-bir
+kürelerinden gelir.
+\end{proof}
+
+\Cref{thm:main,thm:mono,prop:seedless} kanıtları boyuttan bağımsızdır. \Cref{tab:box3d}
+3B ızgara motorunun bu formüle kabaca $O(h)$ ölçeğinde yaklaştığını gösterir; hata, kutu
+kenarlarının voksel ızgarasına hizalanmasına bağlı olarak monoton olmayan biçimde dalgalanır
+($\eps/h=18$'de $\%2.6$, $24$'te $\%3.5$). 3B'de iki odayı bağlayan
+kare kesitli tünelde boşluk yine $L+2\sqrt{\eps^2-w^2/4}$'tür; ancak $\Ome$'nın tünel
+ağzındaki koni biçimli ucu çok sivri olduğundan doğru atlama kararı için $\eps/h\gtrsim12$
+gerekir.
+
+\begin{table}[t]
+  \centering\small
+  \input{tables/box3d_tr}
+  \caption{3B dikdörtgenler prizması ($w,d,h=1,0.8,0.6$, $\eps=0.0937$): ızgara hatası ve
+  \cref{prop:box}.}
+  \label{tab:box3d}
+\end{table}
+
+\section{Pürüzlü grafikler}\label{sec:puruz}
+
+\begin{prop}\label{prop:upper}
+$\min f\ge2\eps$ ise
+\[
+  E(\eps):=\mu(\Om)-\mu(\Ainf)\le V_f(2\eps)+4\eps^2,\qquad
+  V_f(r)=\int_a^b\osc_{[u-r,u+r]}f\,du .
+\]
+Dolayısıyla $f$'nin grafiğinin kutu boyutu $D$ ise $E(\eps)=O(\eps^{2-D-o(1)})$.
+\end{prop}
+
+\begin{proof}
+\cref{prop:intervals} ile $\Ainf$ açmadır ve her sütunu bir aralıktır; üst sınırı
+$T(u)\ge h_\eps(u)+\eps\ge\min_{\abs{t-u}<\eps}f(t)$ olduğundan sütun kaybı
+$\le\osc_{[u-\eps,u+\eps]}f$; duvar şeritleri en fazla $\eps\cdot\osc+2\eps^2$ ekler.
+$V_f(r)=r^{2-D+o(1)}$ varyasyon yöntemidir~\cite{dubuc}.
+\end{proof}
+
+\begin{ex}[Hız $D$ ile belirlenmez]\label{ex:spire}
+$f(x)=c-\abs{x}^\gamma$, $0<\gamma<1$: grafik doğrultulabilir, $D=1$. Bir disk merkezinin
+yatay kirişi $2\eps$ uzunluğundadır ve kule kesitine sığmalıdır; buradan derinliği
+$<\eps^\gamma-\eps$ olan noktalar örtülmez ve
+\[
+  E(\eps)\ge\int_0^{\eps^\gamma-\eps}2\delta^{1/\gamma}\,d\delta\asymp\eps^{1+\gamma}.
+\]
+Parçalı doğrusal $f$'de de $D=1$ ama $E\asymp\eps^2$. Sayısal olarak alt sınır asimptotik
+olarak keskindir.
+\end{ex}
+
+\begin{conj}\label{conj:weier}
+Tepe/vadi simetrik grafikler için (ör. tek $b$ ile Weierstrass fonksiyonu,
+$W(x+1)=-W(x)$) $E(\eps)\asymp\eps^{2-D}$.
+\end{conj}
+
+\section{Sayısal deneyler ve bulgular}\label{sec:deney}
+
+Deneyler \texttt{epsilon-flow} paketinin üç bağımsız motoruyla yapılmıştır: Shapely tabanlı
+vektörel motor (kenar bantları $\cup$ köşe diskleri ile erozyon, $k$ ve $2k$ çözünürlükle
+Richardson ekstrapolasyonu, alt-boyutlu $\Ome$ kurtarma), grafik altı bölgeler için kapalı
+formda 1B motor (\cref{lem:vertical}) ve EDT tabanlı ızgara motoru (KD-Tree ve numba uzamsal
+hash; bit düzeyinde aynı). Tüm tablolar ve şekiller \texttt{experiments/} betiklerinden
+otomatik üretilmiştir.
+
+\paragraph{Soru 1: konveks olmayan bölgeler.} \Cref{tab:q1} ve \cref{fig:q1}'e göre
+$\eps\le\eps_{\mathrm s}$ iken kesin hata ile dışbükey köşe toplamı
+$\eps^2\sum_{\beta>0}g(\beta)$ arasındaki en büyük göreli fark $10^{-8}$'in altındadır.
+Formülü tüm köşelere uygulamak ise $\%20$--$44$ sapar.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \input{tables/q1_tr}
+  \caption{Konveks olmayan bölgeler: dışbükey/içbükey köşe sayıları, $S^+=\sum_{\beta>0}g(\beta)$,
+  naif $S=\sum g(\beta)$, yeterli $\eps_{\mathrm s}=\min(\text{kenar koşulu},\rho/2)$ ve ampirik
+  $\eps_0$ (ikiye bölme ile).}
+  \label{tab:q1}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{q1_tr.pdf}
+  \caption{$E/\eps^2$: $\eps_{\mathrm s}$'ye kadar dışbükey köşe toplamına eşittir.}
+  \label{fig:q1}
+\end{figure}
+
+\paragraph{Soru 2: pürüzlü grafikler.} \Cref{tab:q2,fig:q2}. Kontroller beklendiği gibidir:
+düzgün $f$ için eğim $2$, kule için $1+\gamma$. Weierstrass eğimleri $2-D$'nin üzerindedir; ancak
+\cref{tab:trunc}'de görüldüğü gibi aynı $\eps$ penceresinde serideki terim sayısı arttıkça
+monoton biçimde $2-D$'ye iner ve örnek sayısından bağımsızdır. Sonuç \cref{conj:weier} ile
+tutarlıdır fakat kanıtlayıcı değildir.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/q2_tr}
+  \caption{$\log E$--$\log\eps$ eğimleri ($\eps\in[2.5\cdot10^{-3},5\cdot10^{-2}]$, $2^{17}$ örnek).}
+  \label{tab:q2}
+\end{table}
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/q2_trunc_tr}
+  \caption{Weierstrass eğiminin seri kesmesine duyarlılığı.}
+  \label{tab:trunc}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.48\linewidth]{q2_tr.pdf}\hfill
+  \includegraphics[width=0.48\linewidth]{svc_tr.pdf}
+  \caption{Sol: Weierstrass ailesinde $E(\eps)$. Sağ: SVC aşamalarında limitlerin sırası.}
+  \label{fig:q2}
+\end{figure}
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/svc_tr}
+  \caption{Smith--Volterra--Cantor aşamaları: $\mu(A_n^\eps)/\mu(K_n)$ (\cref{ex:svc}).}
+  \label{tab:svc}
+\end{table}
+
+\paragraph{Soru 3: monotonluk.} \Cref{tab:q3}: rastgele çokgenler, ince köprüler ve
+diferansiyel evrimle 1000'den fazla senaryoda hiçbir ihlal doğrulanmamıştır; bu,
+\cref{thm:mono} ile tutarlıdır. Izgara motoru piksel ölçeğinde sahte ihlaller üretebilir; bunlar
+ayrıklaştırma hatasıdır ve $L$ çevre uzunluğu olmak üzere $0.05\,hL$ ile sınırlıdır.
+
+\begin{table}[t]
+  \centering\small
+  \input{tables/q3_tr}
+  \caption{Monotonluk karşı-örnek avı.}
+  \label{tab:q3}
+\end{table}
+
+\paragraph{Performans.} \Cref{tab:bench,fig:bench}: $4096^2$ ızgarada tam akış $<1$~s; numba
+uzamsal hash $\eps$-graf aşamasını yaklaşık $1.3$--$4\times$ hızlandırır, iki yöntemin sonucu her
+boyutta birebir aynıdır.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/bench_tr}
+  \caption{Izgara motoru: süre ve tepe bellek (sabit $\eps=0.02$).}
+  \label{tab:bench}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{bench_tr.pdf}
+  \caption{Ölçeklenme (log-log).}
+  \label{fig:bench}
+\end{figure}
+
+\FloatBarrier
+\section{Formal doğrulama}\label{sec:formal}
+
+Aşağıdaki sonuçlar Lean~4 ve Mathlib~v4.36.0 ile eksiksiz kanıtlanmıştır (yer tutucu aksiyom
+yoktur; her teorem yalnızca \lean{propext}, \lean{Classical.choice}, \lean{Quot.sound}
+aksiyomlarına dayanır):
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Sonuç & Lean adı \\
+\midrule
+\cref{lem:interior} & \lean{EpsilonFlow.omega\_eq} \\
+\cref{lem:measure} & \lean{EpsilonFlow.lemma3}, \lean{volume\_omega\_eq\_lowerDarboux} \\
+\cref{thm:main} & \lean{EpsilonFlow.theorem4}, \lean{theorem4\_plane} \\
+\cref{thm:mono} & \lean{EpsilonFlow.filled\_antitone} \\
+\cref{prop:seedless} & \lean{EpsilonFlow.filled\_disjoint\_of\_seedless} \\
+$\Ainf\subset\Om$, açık, ölçülebilir & \lean{filled\_subset}, \lean{isOpen\_filled}, \lean{measurableSet\_filled} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\Cref{thm:main} ve monotonluk, herhangi bir sonlu boyutlu (sırasıyla yarı) normlu reel vektör
+uzayında ve regüler herhangi bir ölçü için kanıtlanmıştır.
+
+\section{Sonuç ve açık sorular}\label{sec:sonuc}
+
+İlk sürümde açık bırakılan üç sorudan üçüncüsü (monotonluk) kanıtlanmış ve formal olarak
+doğrulanmıştır; birincisi (konveks olmayan bölgeler) yeterince küçük $\eps$ için çözülmüş,
+yeterli koşulun bazı bölgelerde keskin olduğu gösterilmiştir. İkincisi kısmen yanıtlanmıştır:
+üst sınır $O(\eps^{2-D})$ kanıtlıdır, hız $D$ tarafından belirlenmez; Weierstrass için
+\cref{conj:weier} açıktır. Ayrıca \cref{prop:nonconvex}'in tam kanıtının ($\Ome$'nın
+bağlantılılığı) ve $\eps_0$'ın keskin karakterizasyonunun yazılması gerekmektedir.
+
+\begin{thebibliography}{9}
+\bibitem{matheron} G.~Matheron, \emph{Random Sets and Integral Geometry}, Wiley, 1975.
+\bibitem{serra} J.~Serra, \emph{Image Analysis and Mathematical Morphology}, Academic Press, 1982.
+\bibitem{dubuc} B.~Dubuc, J.~F.~Quiniou, C.~Roques-Carmes, C.~Tricot, S.~W.~Zucker,
+  Evaluating the fractal dimension of profiles, \emph{Phys.\ Rev.\ A} 39 (1989) 1500--1512.
+\bibitem{kmy} J.~L.~Kaplan, J.~Mallet-Paret, J.~A.~Yorke, The Lyapunov dimension of a nowhere
+  differentiable attracting torus, \emph{Ergodic Theory Dynam.\ Systems} 4 (1984) 261--281.
+\bibitem{maragos} P.~Maragos, F.-K.~Sun, Measuring the fractal dimension of signals:
+  morphological covers and iterative optimization, \emph{IEEE Trans.\ Signal Process.} 41 (1993) 108--121.
+\bibitem{mathlib} The mathlib Community, The Lean mathematical library, \emph{CPP 2020}, 367--381.
+\end{thebibliography}

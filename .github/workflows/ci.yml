@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }} (ruff · mypy · pytest --cov)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Kurulum
+        run: python -m pip install --upgrade pip && pip install -e ".[dev,fast]"
+      - name: ruff
+        run: |
+          ruff check src tests experiments benchmarks paper
+          ruff format --check src tests experiments benchmarks paper
+      - name: mypy --strict
+        run: mypy --strict
+      - name: pytest --cov
+        run: pytest --cov=epsilon_flow --cov-report=term-missing --cov-report=xml --cov-fail-under=90
+      - name: Matematiksel öz-denetim ve makale yapısı
+        run: |
+          epsilon-flow verify
+          python paper/check_tex.py
+      - name: Paket derlemesi
+        if: matrix.python-version == '3.13'
+        run: pip install build && python -m build
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.13'
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  web:
+    name: Web laboratuvarı (tsc · vitest · build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    name: Web E2E (Playwright, Chromium)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          CI: "1"
+
+  lean:
+    name: Lean 4 + Mathlib (lake build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          use-mathlib-cache: true
+      - name: Sıfır sorry ve yalnızca standart aksiyomlar
+        working-directory: formal
+        run: |
+          ! grep -rn "sorry" EpsilonFlow EpsilonFlow.lean
+          lake env lean EpsilonFlow/Audit.lean 2>&1 | tee audit.txt
+          test "$(grep -c "depends on axioms" audit.txt)" -ge 10
+          ! grep -q "sorryAx" audit.txt

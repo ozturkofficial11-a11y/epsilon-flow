@@ -1,0 +1,40 @@
+% Ortak önsöz: pdflatex, XeLaTeX/LuaLaTeX (ör. tectonic) ile derlenir.
+% Dil seçimi main_tr.tex / main_en.tex içinde yapılır.
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+\else
+  % XeTeX/LuaTeX: OpenType Latin Modern (ı, ğ, ş, İ dahil tüm Türkçe harfler)
+  \usepackage{fontspec}
+\fi
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,capitalise]{cleveref}
+
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{2.5em}
+
+% ------------------------------------------------------------------ makrolar
+\newcommand{\eps}{\varepsilon}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Om}{\Omega}
+\newcommand{\Ome}{\Omega_{-\varepsilon}}
+\newcommand{\Cinf}{C_\infty^{\varepsilon}}
+\newcommand{\Ainf}{A_\infty^{\varepsilon}}
+\newcommand{\fl}{f_{*}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\osc}{\operatorname{osc}}
+\newcommand{\inte}{\operatorname{int}}
+\newcommand{\lowint}{\underline{\int}}
+\DeclarePairedDelimiter{\norm}{\lVert}{\rVert}
+\DeclarePairedDelimiter{\abs}{\lvert}{\rvert}
+\newcommand{\lean}[1]{\texttt{#1}}

@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "machine": "arm64",
+    "python": "3.13.5",
+    "processor": "arm",
+    "eps": 0.02
+  },
+  "rows": [
+    {
+      "n": 256,
+      "pixels": 65536,
+      "method": "kdtree",
+      "flow_s": 0.0027759160002460703,
+      "graph_s": 0.0009568750028847717,
+      "peak_mb": 2.161026954650879,
+      "components": 13,
+      "reached": 0,
+      "edges": 0,
+      "identical": true
+    },
+    {
+      "n": 256,
+      "pixels": 65536,
+      "method": "hash",
+      "flow_s": 0.002423915997496806,
+      "graph_s": 0.0007172499972512014,
+      "peak_mb": 2.161026954650879,
+      "components": 13,
+      "reached": 0,
+      "edges": 0,
+      "identical": true
+    },
+    {
+      "n": 512,
+      "pixels": 262144,
+      "method": "kdtree",
+      "flow_s": 0.01038779199734563,
+      "graph_s": 0.0033088340060203336,
+      "peak_mb": 8.569231986999512,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 512,
+      "pixels": 262144,
+      "method": "hash",
+      "flow_s": 0.008997875003842637,
+      "graph_s": 0.0019326670008013025,
+      "peak_mb": 8.569231986999512,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 1024,
+      "pixels": 1048576,
+      "method": "kdtree",
+      "flow_s": 0.040777624999464024,
+      "graph_s": 0.01060033399699023,
+      "peak_mb": 34.13495349884033,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 1024,
+      "pixels": 1048576,
+      "method": "hash",
+      "flow_s": 0.034252624995133374,
+      "graph_s": 0.004439750002347864,
+      "peak_mb": 34.13495349884033,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 2048,
+      "pixels": 4194304,
+      "method": "kdtree",
+      "flow_s": 0.16270375000021886,
+      "graph_s": 0.03646637499332428,
+      "peak_mb": 136.26776599884033,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 2048,
+      "pixels": 4194304,
+      "method": "hash",
+      "flow_s": 0.1378581250028219,
+      "graph_s": 0.012270249993889593,
+      "peak_mb": 136.26776599884033,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 4096,
+      "pixels": 16777216,
+      "method": "kdtree",
+      "flow_s": 0.8663928329988266,
+      "graph_s": 0.13998991699918406,
+      "peak_mb": 544.5333909988403,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    },
+    {
+      "n": 4096,
+      "pixels": 16777216,
+      "method": "hash",
+      "flow_s": 0.7418443749993457,
+      "graph_s": 0.033565124998858664,
+      "peak_mb": 544.5333909988403,
+      "components": 13,
+      "reached": 0,
+      "edges": 10,
+      "identical": true
+    }
+  ]
+}

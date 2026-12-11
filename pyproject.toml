@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "epsilon-flow"
+version = "0.1.0"
+description = "ε-akışı ile içten dışa alan hesabı: kesin (Shapely/1B) ve ızgara (EDT) motorları"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "epsilon-flow contributors" }]
+keywords = ["lower Darboux integral", "mathematical morphology", "erosion", "fractal", "geometry"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Typing :: Typed",
+]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "shapely>=2.0",
+    "matplotlib>=3.8",
+    "pillow>=10",
+    "click>=8.1",
+]
+
+[project.optional-dependencies]
+fast = ["numba>=0.61"]
+dev = ["pytest>=8", "pytest-cov>=5", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+epsilon-flow = "epsilon_flow.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/epsilon_flow"]
+
+[tool.hatch.build.targets.sdist]
+exclude = [".claude", "web/test-results", "web/playwright-report", "web/dist", "dist"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "NPY", "RUF", "SIM"]
+# Yunanca/Türkçe karakterler (ε, Ω, ı, ş ...) bilinçli olarak kullanılıyor.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["slow: uzun süren testler (varsayılan olarak çalışır; -m 'not slow' ile atlanır)"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src/epsilon_flow"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["shapely.*", "scipy.*", "numba.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["epsilon_flow"]
+omit = ["*/epsilon_flow/_numba_kernels.py"]

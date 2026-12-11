@@ -1,0 +1,16 @@
+\begin{tabular}{llrrrrrc}
+\toprule
+grid & method & total [s] & $\varepsilon$-graph [s] & memory [MB] & components & edges & identical \\
+\midrule
+256$^2$ & SciPy KD-Tree & 0.003 & 0.0010 & 2 & 13 & 0 & \checkmark \\
+256$^2$ & numba spatial hash & 0.002 & 0.0007 & 2 & 13 & 0 & \checkmark \\
+512$^2$ & SciPy KD-Tree & 0.010 & 0.0033 & 9 & 13 & 10 & \checkmark \\
+512$^2$ & numba spatial hash & 0.009 & 0.0019 & 9 & 13 & 10 & \checkmark \\
+1024$^2$ & SciPy KD-Tree & 0.041 & 0.0106 & 34 & 13 & 10 & \checkmark \\
+1024$^2$ & numba spatial hash & 0.034 & 0.0044 & 34 & 13 & 10 & \checkmark \\
+2048$^2$ & SciPy KD-Tree & 0.163 & 0.0365 & 136 & 13 & 10 & \checkmark \\
+2048$^2$ & numba spatial hash & 0.138 & 0.0123 & 136 & 13 & 10 & \checkmark \\
+4096$^2$ & SciPy KD-Tree & 0.866 & 0.1400 & 545 & 13 & 10 & \checkmark \\
+4096$^2$ & numba spatial hash & 0.742 & 0.0336 & 545 & 13 & 10 & \checkmark \\
+\bottomrule
+\end{tabular}

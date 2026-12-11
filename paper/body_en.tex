@@ -1,0 +1,521 @@
+\begin{abstract}
+The region under the graph of a bounded non-negative function is filled, instead of by vertical
+slices, by discs of radius $\eps$ that spread in chains from chosen seed points. The filled
+area tends to the lower Darboux integral as $\eps\to0^+$. In this version we (i) make explicit
+that the chain \emph{hops} between disconnected pieces of $\Ome$ whose distance is $<\eps$,
+which separates the method from morphological opening; (ii) prove that the filled region grows
+set-wise as $\eps$ decreases (monotonicity); (iii) show that for non-convex polygons the error
+comes only from convex vertices; (iv) give a rate bound for rough graphs together with an
+example showing that the rate is not determined by the box dimension; (v) generalise the
+exact error to $n$-dimensional boxes. \cref{lem:interior}, \cref{lem:measure}, \cref{thm:main} and the monotonicity
+theorem are fully verified in Lean~4 + Mathlib. All numerical experiments are generated
+automatically by the open-source \texttt{epsilon-flow} software.
+\end{abstract}
+
+\noindent\textbf{Keywords:} lower Darboux integral, erosion, morphological opening,
+reachability, Steiner formula, fractal dimension, formal verification.\\
+\textbf{MSC 2020:} 28A75, 26A42, 52A38, 28A80, 68V20.
+
+\section{Introduction}\label{sec:intro}
+
+Riemann and Darboux integrals measure area by vertical slices. Here the area is filled from
+the \emph{inside out}: starting from chosen seeds, at each step new discs are added whose
+centres are closer than $\eps$ to previous centres and which fit entirely inside the region.
+Filling by unions of discs is closely related to opening in mathematical
+morphology~\cite{matheron,serra}; the additional requirement of chain-reachability from the
+seeds distinguishes the method from opening in two ways: seedless components are never filled,
+while short hops between disconnected pieces of safe centres are possible.
+
+Contributions: (1) new proofs of the main convergence theorem and of \cref{lem:measure} based on inner
+regularity (no finiteness assumption is needed); (2) the monotonicity theorem
+(\cref{thm:mono}), answering the third open question; (3) a one-dimensional reduction for
+subgraphs and the V-neck hop threshold $(4-2\sqrt3)g$; (4) the exact error for non-convex
+polygons (\cref{prop:nonconvex}); (5) a rate bound and a counterexample for rough graphs;
+(6) the $n$-dimensional box formula; (7) a Lean~4 formalisation and reproducible numerics.
+
+\section{Definitions}\label{sec:defs}
+
+Let $a<b$ and $f:[a,b]\to[0,\infty)$ be bounded.
+\[
+  G_f=\{(x,y): a\le x\le b,\ 0\le y\le f(x)\},\qquad \Om=\inte G_f .
+\]
+Let $\mu$ be Lebesgue measure and $B(p,\eps)$ the \emph{open} disc of radius $\eps$ centred at $p$.
+
+\begin{defn}\label{def:flow}
+The set of safe centres (erosion) is $\Ome=\{p: B(p,\eps)\subset\Om\}$. For a seed set
+$S\subset\Om$ let $C_0^\eps=S\cap\Ome$ and
+\[
+  C_{n+1}^\eps=\{p\in\Ome:\ \norm{p-q}<\eps \text{ for some } q\in C_n^\eps\},\qquad
+  \Cinf=\bigcup_{n\ge0}C_n^\eps .
+\]
+The $\eps$-filled region is $\Ainf=\bigcup_{p\in\Cinf}B(p,\eps)$.
+\end{defn}
+
+Since $B(p,\eps)$ is open, $\Ome=\{p:\dist(p,\Om^c)\ge\eps\}$ is \emph{closed}, whereas the
+chain condition is a \emph{strict} inequality. These two choices determine from which side the
+jumps of \cref{sec:structure} occur.
+
+\begin{rem}[Disconnected $\Ome$ and chain hops]\label{rem:hop}
+The connected components of $\Ome$ are \emph{not} barriers for the chain. If two components
+$P,Q$ satisfy $\dist(P,Q)<\eps$, there are $p\in P$, $q\in Q$ with $\norm{p-q}<\eps$ and the
+chain hops from $P$ to $Q$; if $\dist(P,Q)\ge\eps$ it cannot. Hence $\Cinf$ is the union of the
+components reachable from seeded components in the graph whose edges are ``distance $<\eps$''.
+A hop never connects different components of $\Om$, however (\cref{prop:seedless}).
+\end{rem}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figure1_en.pdf}
+  \caption{The method for a fixed $\eps$. The chain cannot pass the narrow neck and gaps remain
+  at the corners; as $\eps$ decreases the neck opens. When the pieces of $\Ome$ are closer than
+  $\eps$ the chain hops even before the neck opens (\cref{fig:neck}).}
+  \label{fig:fig1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{neck_hop_en.pdf}
+  \caption{A V-neck with half-angle $30^\circ$ and depth $g=0.1$. In the middle panel $\Ome$
+  has two pieces (dashed) but their gap is $<\eps$, so the chain hops (orange) and
+  $A_\infty^\eps$ fills both sides. On the right $\eps>(4-2\sqrt3)g$ and there is no hop.}
+  \label{fig:neck}
+\end{figure}
+
+\section{The interior of the region}\label{sec:interior}
+
+The lower envelope (lower semicontinuous regularisation) of $f$ is, for $x\in[a,b]$,
+\[
+  \fl(x)=\sup_{r>0}\ \inf\{f(t): t\in[a,b],\ \abs{t-x}<r\}.
+\]
+
+\begin{lem}\label{lem:interior}
+$\Om=\{(x,y): a<x<b,\ 0<y<\fl(x)\}$.
+\end{lem}
+
+\begin{proof}
+Let $(x,y)\in\Om$. Since $\Om$ is open, for some $r>0$ the open rectangle
+\[
+  R=(x-r,x+r)\times(y-r,y+r)\subset G_f .
+\]
+As $(x\pm r/2,\,y)\in G_f$ we get $a<x<b$; as $(x,\,y-r/2)\in G_f$ we get $y>0$. For every
+$\abs{t-x}<r$ we have $(t,\,y+r/2)\in R\subset G_f$, i.e.\ $f(t)\ge y+r/2$; hence
+$\fl(x)\ge y+r/2>y$.
+
+Conversely let $a<x<b$ and $0<y<\fl(x)$; choose $y<y'<\fl(x)$. By the definition of the
+supremum, for some $r>0$ we have $f(t)\ge y'$ at all $t\in[a,b]$ with $\abs{t-x}<r$.
+Shrinking $r$ so that $(x-r,x+r)\subset(a,b)$, the open rectangle
+\[
+  R'=(x-r,\,x+r)\times(0,\,y')
+\]
+lies in $G_f$ and contains $(x,y)$, so $(x,y)\in\inte G_f=\Om$.
+\end{proof}
+
+For a partition $P: a=x_0<\dots<x_n=b$ of $[a,b]$ let $m_i=\inf_{[x_{i-1},x_i]}f$,
+$L(f,P)=\sum_i(x_i-x_{i-1})m_i$ and $\lowint_a^b f=\sup_P L(f,P)$.
+
+\begin{lem}\label{lem:measure}
+$\mu(\Om)=\int_{[a,b]}\fl\,d\lambda=\lowint_a^b f$.
+\end{lem}
+
+\begin{proof}
+By \cref{lem:interior}, $\Om=\{(x,y):x\in(a,b),\ 0<y<\fl(x)\}$ and Tonelli's theorem gives the
+first equality (measurability of $\fl$ follows below).
+($\ge$) For every interior point $t$ of the cell $(x_{i-1},x_i)$ we have $f\ge m_i$ on a
+neighbourhood of $t$ inside the cell, so $\fl(t)\ge m_i$; endpoints are null, hence
+$\int\fl\ge L(f,P)$.
+($\le$) Let $P_N$ be the uniform partition ($x_i=a+i(b-a)/N$) and $\varphi_N$ the step function
+equal to $m_i$ on the open cells; then $\int\varphi_N=L(f,P_N)$ and $0\le\varphi_N\le\sup f$.
+If $x$ is not a partition point of any $P_N$ (outside a countable set) then
+$\varphi_N(x)\le\fl(x)$; moreover, if $y<\fl(x)$ there is $(x-r,x+r)$ on which $f\ge y'>y$, and
+for $(b-a)/N<r$ the cell containing $x$ lies in it, so $\varphi_N(x)>y$. Thus $\varphi_N\to\fl$
+almost everywhere and dominated convergence gives $L(f,P_N)\to\int\fl$, hence
+$\int\fl\le\sup_P L(f,P)$.
+\end{proof}
+
+The first version used dyadic partitions and monotone convergence; uniform partitions with
+dominated convergence are shorter and yield the measurability of $\fl$ for free. This proof is
+followed step by step in Lean (\cref{sec:formal}).
+
+\section{Main theorem}\label{sec:main}
+
+\begin{thm}\label{thm:main}
+Suppose $S$ meets every connected component of $\Om$. Then
+\[
+  \lim_{\eps\to0^+}\mu(\Ainf)=\sup_{\eps>0}\mu(\Ainf)=\mu(\Om)=\lowint_a^b f .
+\]
+\end{thm}
+
+\begin{proof}
+Since $\Ainf\subset\Om$, $\mu(\Ainf)\le\mu(\Om)$; the last equality is \cref{lem:measure}. Let
+$c<\mu(\Om)$. Lebesgue measure is regular, so there is a compact $K\subset\Om$ with
+$c<\mu(K)$. For each $x\in K$ pick $B(x,2r_x)\subset\Om$; by compactness
+$K\subset\bigcup_{i\le m}B(x_i,r_i)$. The component of each $x_i$ is open and connected, hence
+path-connected; choose a seed $s_i\in S$ in it and a path $\gamma_i$ from $s_i$ to $x_i$ inside
+the component. $L=\bigcup_i\big(\overline B(x_i,r_i)\cup\gamma_i[0,1]\big)$ is compact and
+contained in $\Om$, so some $\delta$-thickening of it stays in $\Om$; for $0<\eps<\delta$ we get
+$L\subset\Ome$. The paths are uniformly continuous, so consecutive points $\gamma_i(k/N)$ are
+closer than $\eps$ and by induction $x_i\in\Cinf$. If $x\in B(x_i,r_i)$ the segment $[x_i,x]$
+lies in $\overline B(x_i,r_i)\subset\Ome$; with equal steps $x\in\Cinf\subset\Ainf$. Thus
+$K\subset\Ainf$ and $c<\mu(\Ainf)$. Monotonicity (\cref{thm:mono}) gives $\lim=\sup$.
+\end{proof}
+
+The proof does not use $\mu(\Om)<\infty$ and is valid in any finite-dimensional normed space
+for any regular measure (this generality is proved in Lean).
+
+\begin{cor}
+If $f$ is Riemann integrable then $\lim_{\eps\to0^+}\mu(\Ainf)=\int_a^b f=\mu(G_f)$.
+\end{cor}
+
+\begin{prop}[The seed condition is necessary]\label{prop:seedless}
+For every $\eps>0$, $\Ainf$ lies in the union of the seeded components of $\Om$; a seedless
+component is never filled.
+\end{prop}
+
+\begin{proof}
+If $q\in C_n^\eps$ and $\norm{p-q}<\eps$ then $p\in B(q,\eps)\subset\Om$; the disc is convex,
+hence connected, so $p$ and $q$ lie in the same component of $\Om$. Induction and the same
+argument for $B(p,\eps)$ give the claim.
+\end{proof}
+
+\begin{ex}[Riemann integrability is not needed]
+On $[0,1]$, $f=1+\mathbf 1_{\mathbb Q}$ is not Riemann integrable, but $\fl\equiv1$ and the
+limit is $1=\mu(G_f)$.
+\end{ex}
+
+\begin{ex}[Where the method misses area]\label{ex:svc}
+If $K\subset[0,1]$ is the Smith--Volterra--Cantor set with $\lambda(K)=1/2$ and $f=\mathbf 1_K$,
+then $\Om=\emptyset$ and $\mu(\Ainf)=0$ for every $\eps$, whereas $\mu(G_f)=1/2$. For finite
+stages, $\lim_{\eps\to0}\lim_{n\to\infty}\mu(A_n^\eps)=0\neq1/2=\lim_{n\to\infty}\lim_{\eps\to0}\mu(A_n^\eps)$
+(\cref{tab:svc}).
+\end{ex}
+
+\section{Structure, hops and monotonicity}\label{sec:structure}
+
+\begin{lem}[Vertical convexity]\label{lem:vertical}
+If $(x,y)\in\Ome$ and $\eps\le y'\le y$ then $(x,y')\in\Ome$. Hence
+$\Ome=\{(x,y): x\in J_\eps,\ \eps\le y\le h_\eps(x)\}$ with $J_\eps=\{x:(x,\eps)\in\Ome\}$ and
+$h_\eps(x)=\inf_{\abs{u-x}<\eps}\big(\fl(u)-\sqrt{\eps^2-(u-x)^2}\big)$.
+\end{lem}
+
+\begin{proof}
+If $\abs{(u,v)-(x,y')}<\eps$ then $(u,v+y-y')\in B((x,y),\eps)\subset\Om$, so
+$\fl(u)>v+y-y'\ge v$; moreover $v>y'-\eps\ge0$.
+\end{proof}
+
+\begin{prop}\label{prop:intervals}
+The components of $\Ome$ are the closed intervals of $J_\eps$; the distance between two
+components equals the horizontal gap between their intervals. The chain hops between two
+consecutive intervals iff their gap is $<\eps$. In particular, if $\min f\ge2\eps$ then $\Ainf$
+equals the opening; the method differs from opening only at dips where $f$ falls below $2\eps$.
+\end{prop}
+
+\begin{prop}[V-neck threshold]\label{prop:vneck}
+Let $f(x)=\min(H,\ g+\abs{x-x_0}\cot\alpha)$ with $0<\alpha<\pi/2$. For $\eps\le g/2$, $\Ome$ is
+connected; for $\eps>g/2$ the gap under the neck is
+\[
+  2\sqrt{g(2\eps-g)}\quad(\eps\le g/(1+\sin\alpha)),\qquad
+  2\,\frac{\eps(1+\sin\alpha)-g\sin\alpha}{\cos\alpha}\quad(\text{otherwise}).
+\]
+The chain hops iff $\eps<\eps^*$, with $\eps^*=(4-2\sqrt3)\,g\approx0.536\,g$ for
+$\alpha\le60^\circ$ (independent of the angle) and $\eps^*=2g\sin\alpha/(2+2\sin\alpha-\cos\alpha)$
+for $\alpha\ge60^\circ$. In the window $(g/2,\eps^*)$, $\Ome$ is disconnected yet the chain
+passes the neck.
+\end{prop}
+
+\begin{proof}
+\Cref{prop:intervals} and an explicit computation of the points $(x,\eps)$ at distance $\eps$
+from the tip (or the side); $4g(2\eps-g)<\eps^2\iff\eps<(4-2\sqrt3)g$ (or
+$\eps>(4+2\sqrt3)g$, an irrelevant root).
+\end{proof}
+
+\begin{thm}[Monotonicity]\label{thm:mono}
+If $0<\eps'\le\eps$ then $A_\infty^{\eps}\subset A_\infty^{\eps'}$; hence $\mu(\Ainf)$ does not
+decrease as $\eps$ decreases.
+\end{thm}
+
+\begin{proof}
+Let $\delta=\eps-\eps'$. (i) If $p\in\Ome$ and $\norm{p'-p}\le\delta$ then
+$B(p',\eps')\subset B(p,\eps)\subset\Om$, i.e.\ $p'\in\Omega_{-\eps'}$. (ii)
+$C_0^\eps\subset C_0^{\eps'}$. (iii) Let $q,p\in\Ome$ with $d=\norm{p-q}<\eps$; put
+$s=\min(\delta,d/2)$, $u=q+\tfrac sd(p-q)$ and $v=p+\tfrac sd(q-p)$. By (i) the segments
+$[q,u]$ and $[v,p]$ lie in $\Omega_{-\eps'}$ (chain with small steps) and
+$\norm{u-v}=d-2s<\eps'$ (cases $s=\delta$ and $s=d/2$). So every $\eps$-step becomes an
+$\eps'$-chain and $C_\infty^\eps\subset C_\infty^{\eps'}$. (iv) If $x\in B(p,\eps)$ and
+$\norm{x-p}=r\ge\eps'$, then $p'=p+\tfrac{\min(\delta,r)}{r}(x-p)$ satisfies
+$\norm{x-p'}<\eps'$ and $p'\in C_\infty^{\eps'}$.
+\end{proof}
+
+\begin{rem}[Jumps and semicontinuity]
+Being monotone, $\mu(\Ainf)$ has at most countably many jumps. A seed entering $\Ome$ is a
+closed condition ($\dist(s,\partial\Om)\ge\eps$), a hop is an open condition (gap $<\eps$);
+the two kinds of jumps break continuity from opposite sides, so $\eps\mapsto\mu(\Ainf)$ is in
+general neither left- nor right-continuous.
+\end{rem}
+
+\section{Error for fixed \texorpdfstring{$\eps$}{eps}: polygons}\label{sec:polygons}
+
+If the interior angle at a vertex is $\theta$, let $\beta=\pi-\theta$ be the turning angle and
+$g(\beta)=\tan(\beta/2)-\beta/2$ ($=\cot(\theta/2)-(\pi-\theta)/2$); $g(\beta)=\beta^3/24+O(\beta^5)$.
+
+\begin{prop}\label{prop:convex}
+Let $\Om$ be the interior of a convex polygon with interior angles $\theta_1,\dots,\theta_n$
+and side lengths $L_1,\dots,L_n$ ($L_i$ between the $i$-th and $(i{+}1)$-st vertex), and let
+$S\cap\Ome\ne\emptyset$. As long as, for every $i$,
+\begin{equation}\label{eq:edge}
+  \eps\Big(\cot\frac{\theta_i}{2}+\cot\frac{\theta_{i+1}}{2}\Big)\le L_i ,
+\end{equation}
+we have
+\[
+  \mu(\Om)-\mu(\Ainf)=\eps^2\sum_{i=1}^n\Big(\cot\frac{\theta_i}{2}-\frac{\pi-\theta_i}{2}\Big).
+\]
+\end{prop}
+
+\begin{proof}
+$\Ome$ is convex, so the chain reaches every point along a segment from a seed: $\Cinf=\Ome$.
+The tangent length of the $\eps$-circle inscribed in an angle $\theta$ is $\eps\cot(\theta/2)$;
+\eqref{eq:edge} says precisely that the two tangent segments on each side do not overlap. Then
+$\Ainf$ is obtained from the polygon by removing only the corner pieces; the quadrilateral
+formed by the vertex, the tangent points and the centre has area $\eps^2\cot(\theta/2)$ and the
+circular sector of angle $\pi-\theta$ inside it has area $\eps^2(\pi-\theta)/2$.
+\end{proof}
+
+\eqref{eq:edge} may hold with equality: $\Ome$ is then lower-dimensional (a segment or a point),
+but since $\Ome$ is closed the formula persists by continuity.
+
+\begin{ex}\label{ex:rect}
+$f\equiv h$, $w=b-a$: a rectangle. For $2\eps\le\min(w,h)$ and $S\cap\Ome\ne\emptyset$ the error
+is exactly $(4-\pi)\eps^2$; when $2\eps=h$, $\Ome$ is a segment and $\Ainf$ a stadium.
+\end{ex}
+
+\begin{prop}[Non-convex polygons]\label{prop:nonconvex}
+Let $\Om$ be a simple polygon and $\rho$ the least distance between non-adjacent sides. Under
+\eqref{eq:edge} (with the $\cot$ term set to $0$ at reflex vertices) and $\eps<\rho/2$,
+\[
+  \mu(\Om)-\mu(\Ainf)=\eps^2\sum_{\beta_i>0}g(\beta_i);
+\]
+reflex vertices contribute exactly zero.
+\end{prop}
+
+\begin{proof}[Sketch]
+Let $x\in\Om$ with $\dist(x,\partial\Om)<\eps$ and $q$ a nearest boundary point. If $q$ is
+interior to a side, the disc centred at $q+\eps n$ contains $x$ and, by $\eps<\rho/2$, does not
+meet non-adjacent sides. If $q$ is a reflex vertex, $u=(x-q)/\norm{x-q}$ lies in the normal
+cone and for $c=q+\eps u$ the side points $q+st$ satisfy $\norm{st-\eps u}^2\ge\eps^2$; the disc
+lies in $\Om$ and covers $x$. At convex vertices the classical corner piece is lost.
+\end{proof}
+
+Applying the formula to all vertices (with $g(\beta)<0$ at reflex vertices) is wrong:
+\cref{tab:q1} shows errors of $20$--$44\%$, whereas \cref{prop:nonconvex} holds to $10^{-9}$.
+For the L, T and notch regions the sufficient condition $\eps<\rho/2$ is \emph{sharp}.
+
+\section{Higher dimensions}\label{sec:dims}
+
+\begin{prop}\label{prop:box}
+Let $\Om=\prod_{i=1}^n(0,w_i)\subset\R^n$, $2\eps\le\min_i w_i$ and $S\cap\Ome\ne\emptyset$.
+With $\kappa_m$ the volume of the unit $m$-ball and $e_k$ the $k$-th elementary symmetric
+polynomial,
+\[
+  \mu(\Om)-\mu(\Ainf)=\sum_{m=2}^{n}\big(2^m-\kappa_m\big)\,\eps^m\,e_{n-m}(w-2\eps).
+\]
+In particular, for $n=3$,
+\[
+  \mu(\Om)-\mu(\Ainf)=(4-\pi)(w+d+h-6\eps)\eps^2+\Big(8-\frac{4\pi}{3}\Big)\eps^3 .
+\]
+\end{prop}
+
+\begin{proof}
+$\Cinf=\Ome=K=\prod[\eps,w_i-\eps]$ with sides $a_i=w_i-2\eps$. Steiner's formula for a box is
+$\mu(K\oplus\overline B_\eps)=\sum_m\kappa_m\eps^m e_{n-m}(a)$, and
+$\mu(\Om)=\prod(a_i+2\eps)=\sum_m2^m\eps^m e_{n-m}(a)$. The $m=1$ term vanishes since
+$2-\kappa_1=0$. For $n=3$ the $m=2$ term comes from the quarter-cylinders along the edges and
+the $m=3$ term from the octants of balls at the corners.
+\end{proof}
+
+The proofs of \cref{thm:main,thm:mono,prop:seedless} are dimension-free. \Cref{tab:box3d} shows
+that the 3D grid engine approaches this formula roughly at scale $O(h)$; the error fluctuates
+non-monotonically with the alignment of the box faces to the voxel grid ($2.6\%$ at
+$\eps/h=18$, $3.5\%$ at $24$). For two rooms joined by a
+square tunnel the gap is again $L+2\sqrt{\eps^2-w^2/4}$, but the cone-shaped tip of $\Ome$ at the
+tunnel mouth is so sharp that $\eps/h\gtrsim12$ is needed for the correct hop decision.
+
+\begin{table}[t]
+  \centering\small
+  \input{tables/box3d_en}
+  \caption{3D box ($w,d,h=1,0.8,0.6$, $\eps=0.0937$): grid error versus \cref{prop:box}.}
+  \label{tab:box3d}
+\end{table}
+
+\section{Rough graphs}\label{sec:rough}
+
+\begin{prop}\label{prop:upper}
+If $\min f\ge2\eps$ then
+\[
+  E(\eps):=\mu(\Om)-\mu(\Ainf)\le V_f(2\eps)+4\eps^2,\qquad
+  V_f(r)=\int_a^b\osc_{[u-r,u+r]}f\,du .
+\]
+Hence if the graph of $f$ has box dimension $D$ then $E(\eps)=O(\eps^{2-D-o(1)})$.
+\end{prop}
+
+\begin{proof}
+By \cref{prop:intervals}, $\Ainf$ is the opening and each of its columns is an interval; its
+top satisfies $T(u)\ge h_\eps(u)+\eps\ge\min_{\abs{t-u}<\eps}f(t)$, so the loss in a column is
+at most $\osc_{[u-\eps,u+\eps]}f$; the wall strips add at most $\eps\cdot\osc+2\eps^2$.
+$V_f(r)=r^{2-D+o(1)}$ is the variation method~\cite{dubuc}.
+\end{proof}
+
+\begin{ex}[The rate is not determined by $D$]\label{ex:spire}
+$f(x)=c-\abs{x}^\gamma$, $0<\gamma<1$: the graph is rectifiable, $D=1$. The horizontal chord
+through a disc centre has length $2\eps$ and must fit in the spire's cross-section; hence the
+points of depth $<\eps^\gamma-\eps$ are not covered and
+\[
+  E(\eps)\ge\int_0^{\eps^\gamma-\eps}2\delta^{1/\gamma}\,d\delta\asymp\eps^{1+\gamma}.
+\]
+For piecewise linear $f$ also $D=1$ but $E\asymp\eps^2$. Numerically the lower bound is
+asymptotically sharp.
+\end{ex}
+
+\begin{conj}\label{conj:weier}
+For graphs that are symmetric under peaks/valleys (e.g.\ the Weierstrass function with odd $b$,
+$W(x+1)=-W(x)$), $E(\eps)\asymp\eps^{2-D}$.
+\end{conj}
+
+\section{Numerical experiments and findings}\label{sec:numerics}
+
+The experiments use three independent engines of the \texttt{epsilon-flow} package: a
+Shapely-based vector engine (erosion by edge bands $\cup$ vertex discs, Richardson
+extrapolation over resolutions $k$ and $2k$, recovery of lower-dimensional $\Ome$), a
+closed-form 1D engine for subgraphs (\cref{lem:vertical}), and an EDT-based grid engine
+(KD-tree and numba spatial hashing; bitwise identical). All tables and figures are generated
+automatically by the scripts in \texttt{experiments/}.
+
+\paragraph{Question 1: non-convex regions.} By \cref{tab:q1} and \cref{fig:q1}, for
+$\eps\le\eps_{\mathrm s}$ the largest relative difference between the exact error and the
+convex-vertex sum $\eps^2\sum_{\beta>0}g(\beta)$ is below $10^{-8}$. Applying the formula to
+all vertices is off by $20$--$44\%$.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \input{tables/q1_en}
+  \caption{Non-convex regions: numbers of convex/reflex vertices, $S^+=\sum_{\beta>0}g(\beta)$,
+  naive $S=\sum g(\beta)$, sufficient $\eps_{\mathrm s}=\min(\text{edge condition},\rho/2)$ and
+  empirical $\eps_0$ (by bisection).}
+  \label{tab:q1}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{q1_en.pdf}
+  \caption{$E/\eps^2$ equals the convex-vertex sum up to $\eps_{\mathrm s}$.}
+  \label{fig:q1}
+\end{figure}
+
+\paragraph{Question 2: rough graphs.} \Cref{tab:q2,fig:q2}. The controls behave as expected:
+slope $2$ for smooth $f$, $1+\gamma$ for the spire. The Weierstrass slopes exceed $2-D$, but, as
+\cref{tab:trunc} shows, in a fixed $\eps$ window they decrease monotonically towards $2-D$ as
+more terms of the series are kept, independently of the number of samples. This is consistent
+with \cref{conj:weier} but not conclusive.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/q2_en}
+  \caption{$\log E$--$\log\eps$ slopes ($\eps\in[2.5\cdot10^{-3},5\cdot10^{-2}]$, $2^{17}$ samples).}
+  \label{tab:q2}
+\end{table}
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/q2_trunc_en}
+  \caption{Sensitivity of the Weierstrass slope to truncation of the series.}
+  \label{tab:trunc}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.48\linewidth]{q2_en.pdf}\hfill
+  \includegraphics[width=0.48\linewidth]{svc_en.pdf}
+  \caption{Left: $E(\eps)$ for the Weierstrass family. Right: order of limits for SVC stages.}
+  \label{fig:q2}
+\end{figure}
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/svc_en}
+  \caption{Smith--Volterra--Cantor stages: $\mu(A_n^\eps)/\mu(K_n)$ (\cref{ex:svc}).}
+  \label{tab:svc}
+\end{table}
+
+\paragraph{Question 3: monotonicity.} \Cref{tab:q3}: over more than 1000 scenarios (random
+polygons, thin bridges, differential evolution) no violation was confirmed, consistent with
+\cref{thm:mono}. The grid engine can produce spurious pixel-scale violations; these are
+discretisation errors bounded by $0.05\,hL$, where $L$ is the perimeter.
+
+\begin{table}[t]
+  \centering\small
+  \input{tables/q3_en}
+  \caption{Counterexample hunt for monotonicity.}
+  \label{tab:q3}
+\end{table}
+
+\paragraph{Performance.} \Cref{tab:bench,fig:bench}: a full flow on a $4096^2$ grid takes
+$<1$~s; numba spatial hashing accelerates the $\eps$-graph stage by roughly $1.3$--$4\times$ and both
+methods give identical results at every size.
+
+\begin{table}[t]
+  \centering\scriptsize
+  \input{tables/bench_en}
+  \caption{Grid engine: time and peak memory (fixed $\eps=0.02$).}
+  \label{tab:bench}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{bench_en.pdf}
+  \caption{Scaling (log-log).}
+  \label{fig:bench}
+\end{figure}
+
+\FloatBarrier
+\section{Formal verification}\label{sec:formal}
+
+The following results are fully proved in Lean~4 with Mathlib~v4.36.0 (no placeholder axioms;
+each theorem depends only on \lean{propext}, \lean{Classical.choice} and \lean{Quot.sound}):
+
+\begin{center}\small
+\begin{tabular}{ll}
+\toprule
+Result & Lean name \\
+\midrule
+\cref{lem:interior} & \lean{EpsilonFlow.omega\_eq} \\
+\cref{lem:measure} & \lean{EpsilonFlow.lemma3}, \lean{volume\_omega\_eq\_lowerDarboux} \\
+\cref{thm:main} & \lean{EpsilonFlow.theorem4}, \lean{theorem4\_plane} \\
+\cref{thm:mono} & \lean{EpsilonFlow.filled\_antitone} \\
+\cref{prop:seedless} & \lean{EpsilonFlow.filled\_disjoint\_of\_seedless} \\
+$\Ainf\subset\Om$, open, measurable & \lean{filled\_subset}, \lean{isOpen\_filled}, \lean{measurableSet\_filled} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\Cref{thm:main} and monotonicity are proved in any finite-dimensional (resp.\ semi-)normed real
+vector space and for any regular measure.
+
+\section{Conclusion and open questions}\label{sec:conclusion}
+
+Of the three questions left open in the first version, the third (monotonicity) is proved and
+formally verified; the first (non-convex regions) is settled for sufficiently small $\eps$, with
+the sufficient condition shown to be sharp for some regions. The second is answered in part: the
+upper bound $O(\eps^{2-D})$ is proved and the rate is not determined by $D$; \cref{conj:weier}
+remains open for the Weierstrass function. A complete proof of \cref{prop:nonconvex}
+(connectedness of $\Ome$) and a sharp characterisation of $\eps_0$ remain to be written.
+
+\begin{thebibliography}{9}
+\bibitem{matheron} G.~Matheron, \emph{Random Sets and Integral Geometry}, Wiley, 1975.
+\bibitem{serra} J.~Serra, \emph{Image Analysis and Mathematical Morphology}, Academic Press, 1982.
+\bibitem{dubuc} B.~Dubuc, J.~F.~Quiniou, C.~Roques-Carmes, C.~Tricot, S.~W.~Zucker,
+  Evaluating the fractal dimension of profiles, \emph{Phys.\ Rev.\ A} 39 (1989) 1500--1512.
+\bibitem{kmy} J.~L.~Kaplan, J.~Mallet-Paret, J.~A.~Yorke, The Lyapunov dimension of a nowhere
+  differentiable attracting torus, \emph{Ergodic Theory Dynam.\ Systems} 4 (1984) 261--281.
+\bibitem{maragos} P.~Maragos, F.-K.~Sun, Measuring the fractal dimension of signals:
+  morphological covers and iterative optimization, \emph{IEEE Trans.\ Signal Process.} 41 (1993) 108--121.
+\bibitem{mathlib} The mathlib Community, The Lean mathematical library, \emph{CPP 2020}, 367--381.
+\end{thebibliography}
