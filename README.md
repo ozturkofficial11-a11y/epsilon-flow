@@ -1,5 +1,7 @@
 # epsilon-flow
 
+**Türkçe** · [English](README.en.md)
+
 **İçten dışa alan hesabı: ε-akışı ve alt Darboux integrali — kesin, ızgara, 3B ve formal olarak
 doğrulanmış araştırma yazılımı**
 
