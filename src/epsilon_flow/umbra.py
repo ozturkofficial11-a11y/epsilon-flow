@@ -100,7 +100,8 @@ def point_polyline_distance(points: ArrayLike, xs: FloatArray, ys: FloatArray) -
     qy = pts[:, 1][:, None] - py[None, :]
     l2 = dx * dx + dy * dy
     t = np.clip((qx * dx + qy * dy) / l2, 0.0, 1.0)
-    return np.sqrt(((qx - t * dx) ** 2 + (qy - t * dy) ** 2).min(axis=1))
+    distances: FloatArray = np.sqrt(((qx - t * dx) ** 2 + (qy - t * dy) ** 2).min(axis=1))
+    return distances
 
 
 # --------------------------------------------------------------------------- J_ε ve h_ε
@@ -202,7 +203,8 @@ def seed_depths(xs: FloatArray, ys: FloatArray, seeds: ArrayLike) -> FloatArray:
         bad = pts[~inside]
         raise ValueError(f"Çekirdekler Ω içinde olmalı (S ⊂ Ω); dışarıdakiler: {bad.tolist()}")
     d_graph = point_polyline_distance(pts, xs, ys)
-    return np.min(np.stack([sx - xs[0], xs[-1] - sx, sy, d_graph]), axis=0)
+    depths: FloatArray = np.min(np.stack([sx - xs[0], xs[-1] - sx, sy, d_graph]), axis=0)
+    return depths
 
 
 def reach(

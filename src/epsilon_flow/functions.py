@@ -66,7 +66,8 @@ def svc_region(stage: int, height: float = 1.0) -> Polygon:
 
 def spire(x: ArrayLike, gamma: float = 0.5, top: float = 3.0) -> FloatArray:
     """f = c − |x|^γ: D = 1 olduğu hâlde E(ε) ≍ ε^{1+γ} (docs §5.3)."""
-    return top - np.abs(np.asarray(x, dtype=float)) ** gamma
+    heights: FloatArray = top - np.abs(np.asarray(x, dtype=float)) ** gamma
+    return heights
 
 
 # --------------------------------------------------------------------------- PL profiller

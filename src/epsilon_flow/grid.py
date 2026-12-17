@@ -154,14 +154,16 @@ def corrected_edt(inside: BoolArray, spec: GridSpec) -> FloatArray:
     sampling = (spec.dy, spec.dx)
     if spec.dx == spec.dy:
         d = ndimage.distance_transform_edt(inside, sampling=sampling)
-        return np.asarray(d, dtype=float) - 0.5 * spec.dx
+        isotropic: FloatArray = np.asarray(d, dtype=float) - 0.5 * spec.dx
+        return isotropic
     d, idx = ndimage.distance_transform_edt(inside, sampling=sampling, return_indices=True)
     ii, jj = np.indices(inside.shape)
     vy = (idx[0] - ii) * spec.dy
     vx = (idx[1] - jj) * spec.dx
     r2 = np.maximum(vx * vx + vy * vy, 1e-300)
     half = 0.5 * (vx * vx * spec.dx + vy * vy * spec.dy) / r2
-    return np.asarray(d, dtype=float) - np.where(inside, half, 0.0)
+    corrected: FloatArray = np.asarray(d, dtype=float) - np.where(inside, half, 0.0)
+    return corrected
 
 
 def _boundary_pixels(eroded: BoolArray) -> tuple[IntArray, IntArray]:
